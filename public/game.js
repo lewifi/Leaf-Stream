@@ -196,7 +196,7 @@
       s.connect(f).connect(g).connect(master); s.start(0, Math.random() * 2);
       return { f, g };
     };
-    audio = { ac, buf, master, low: band('lowpass', 420, 0.4), trickle: band('bandpass', 1500, 1.4), scrape: band('bandpass', 900, 0.8) };
+    audio = { ac, buf, master, low: band('lowpass', 420, 0.4), trickle: band('bandpass', 1500, 1.4), scrape: band('bandpass', 900, 0.8), rain: band('highpass', 2400, 0.3), patter: band('bandpass', 5200, 0.7) };
   }
   function plop(power) {
     if (!audio) return;
@@ -211,6 +211,14 @@
     og.gain.setValueAtTime(0.13, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
     o.connect(og).connect(master); o.start(t); o.stop(t + 0.16);
   }
+  function thunder(far) { // a long way off: a low roll that swells, mutters and dies away
+    if (!audio || muted) return;
+    const { ac, buf, master } = audio, t = ac.currentTime + far, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = buf; s.loop = true; s.playbackRate.value = 0.5; f.type = 'lowpass'; f.frequency.setValueAtTime(210, t); f.frequency.exponentialRampToValueAtTime(70, t + 5);
+    g.gain.setValueAtTime(0.0001, t);
+    for (const [at, loud] of [[0.25, 0.5], [0.9, 0.22], [1.5, 0.42], [2.6, 0.16], [3.2, 0.24], [5.6, 0.0001]]) g.gain.exponentialRampToValueAtTime(loud, t + at);
+    s.connect(f).connect(g).connect(master); s.start(t, Math.random() * 2); s.stop(t + 5.8);
+  }
   function mixSound(dt) {
     if (!audio) return;
     const at = world.leaf || { x: view.x, y: world.centre[clamp(Math.round(view.x), 0, L - 1)] };
@@ -221,6 +229,8 @@
     audio.trickle.g.gain.setTargetAtTime(0.008 + wet * 0.03 * clamp(flow / 14, 0.2, 2), t, 0.2);
     audio.trickle.f.frequency.setTargetAtTime(1100 + 500 * Math.sin(world.time * 2.3) * Math.sin(world.time * 0.9) + flow * 25, t, 0.15);
     audio.scrape.g.gain.setTargetAtTime(clamp(scraping, 0, 1) * 0.09, t, 0.03);
+    audio.rain.g.gain.setTargetAtTime(view.rain * 0.022, t, 0.5);
+    audio.patter.g.gain.setTargetAtTime(view.rain * (0.014 + 0.007 * Math.sin(world.time * 1.7) * Math.sin(world.time * 0.6)), t, 0.2);
     scraping *= Math.exp(-14 * dt);
   }
   let scraping = 0;
@@ -367,6 +377,46 @@
     }
   }
 
+  // ---- the rain ----
+  // Only for the eyes and ears: it never touches the water or the leaf. Steady over the garden, a downpour by the drain, clearing at the sea.
+  const RAIN = { garden: 0.6, verge: 0.75, gutter: 0.95, tunnel: 1, beach: 0.45 }, falling = [];
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let toThunder = 9, flash = 0;
+  view.rain = RAIN[here().key] || 0.6;
+  function weather(dt) {
+    const key = here().key, gust = 0.86 + 0.14 * Math.sin(world.time * 0.5) * Math.sin(world.time * 0.23 + 1);
+    let want = (RAIN[key] || 0.6) * gust * (1 - smooth(world.ebbStart() - 6, world.ebbStart() + 5, world.flowTime));
+    if (key === 'beach') want *= 1 - smooth(8, 26, world.flowTime); // the sun comes out for the last stretch
+    view.rain += (want - view.rain) * (1 - Math.exp(-0.9 * dt));
+    if (view.rain < 0.005) view.rain = 0;
+    flash *= Math.exp(-5 * dt);
+    if (view.rain > 0.8 && !run.moving && (toThunder -= dt) < 0) { // one soft flash, never a flicker
+      toThunder = 22 + Math.random() * 22; if (!calm.matches) flash = 1; thunder(1.2 + Math.random() * 1.6);
+    }
+    const land = (px, py) => falling.push({ x: view.x + (view.inv[0] * px + view.inv[2] * py) / view.scale, y: view.y + (view.inv[1] * px + view.inv[3] * py) / view.scale, t: -0.15 * (0.8 + Math.random() * 0.4), a: Math.random() * 3 });
+    let n = view.rain * Math.min(1.6, view.w * view.h / 330000) * 330 * dt; n = Math.floor(n + Math.random());
+    while (n-- > 0 && falling.length < 220) land((Math.random() - 0.5) * view.w * 1.1, (Math.random() - 0.5) * view.h * 1.1);
+    const f = world.leaf; // and now and then one bounces off the leaf
+    if (f && f.state === 'afloat' && Math.random() < view.rain * 2.5 * dt) falling.push({ x: f.x + (Math.random() - 0.5) * 5, y: f.y + (Math.random() - 0.5) * 4, t: -0.15, a: Math.random() * 3 });
+    for (let i = falling.length; i--;) if ((falling[i].t += dt) > 0.2) falling.splice(i, 1);
+  }
+  function drawRain() {
+    if (!falling.length && flash < 0.02) return;
+    const wind = world.wind(), k = 1 / view.scale, lean = 0.16 + clamp((wind.x * view.m[0] + wind.y * view.m[2]) * 0.5, -0.5, 0.5);
+    const ux = (view.inv[0] * -lean - view.inv[2]) * k, uy = (view.inv[1] * -lean - view.inv[3]) * k; // one pixel back up the way it fell
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (const d of falling) if (d.t < 0) { const far = -d.t * 900; ctx.moveTo(d.x + ux * far, d.y + uy * far); ctx.lineTo(d.x + ux * (far + 24), d.y + uy * (far + 24)); }
+    ctx.lineWidth = 1.1 * k; ctx.strokeStyle = 'rgba(214, 228, 236, .42)'; ctx.stroke();
+    ctx.beginPath();
+    for (const d of falling) if (d.t >= 0) for (let j = 0; j < 3; j++) { // three little beads thrown up where it lands
+      const a = d.a + j * 2.1, out = (1.5 + d.t * 34) * k, up = 60 * d.t * (0.2 - d.t) * 14 * k * 0.4, x = d.x + Math.cos(a) * out + ux * up * view.scale, y = d.y + Math.sin(a) * out + uy * up * view.scale;
+      ctx.moveTo(x + 1.1 * k, y); ctx.arc(x, y, 1.1 * k * (1 - d.t * 2.5), 0, 7);
+    }
+    ctx.fillStyle = 'rgba(232, 242, 246, .6)'; ctx.fill();
+    if (flash > 0.02) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = `rgba(226, 236, 255, ${flash * 0.2})`; ctx.fillRect(0, 0, top.width, top.height); ctx.restore(); }
+  }
+
   // ---- little moving bits ----
   function spray(x, y, p) {
     for (let k = 0; k < 14 + p * 70; k++) {
@@ -388,7 +438,7 @@
     for (const p of trail) p.t += dt;
     while (trail.length && trail[0].t > 0.95) trail.shift();
     const wind = world.wind(), g = world.pipe ? 0 : Math.hypot(wind.x, wind.y);
-    if (g > 0.1 && Math.random() < g * 14 * dt) {
+    if (g > 0.1 && view.rain < 0.1 && Math.random() < g * 14 * dt) {
       const span = view.w / view.scale;
       motes.push({ x: view.x + (Math.random() - 0.5) * (view.portrait ? view.h / view.scale : span), y: Math.random() * W, t: 0 });
     }
@@ -672,6 +722,7 @@
     if (view.lift) things.sort((p, q) => near(p.x, p.y) - near(q.x, q.y));
     const hides = t => view.lift && f && t.kind === 'rock' && near(t.x, t.y) > line; // stands between the eye and the leaf
     for (const t of things) if (!hides(t)) thing(t);
+    if (view.rain > 0.02) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = `rgba(24, 36, 52, ${view.rain * 0.16})`; ctx.fillRect(0, 0, top.width, top.height); ctx.restore(); } // under the cloud; the leaf stays bright
     if (world.pipe) drawTrail();
     if (f && f.state !== 'sunk' && (f.up !== undefined || f.state === 'drained')) on(f.x, f.y, () => drawPipeLeaf(f));
     else if (f && f.state !== 'sunk') on(f.x, f.y, () => { drawLeaf(f.x, f.y, f.a, f.kind, f.soak, f.state === 'drained' ? f.sink : 0, 0, f.tx, f.ty); drawSoak(f); });
@@ -694,6 +745,7 @@
       ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(m.x - wind.x * 9, m.y - wind.y * 9);
       ctx.lineWidth = 0.25; ctx.lineCap = 'round'; ctx.strokeStyle = `rgba(255, 255, 245, ${0.4 * Math.sin(Math.PI * Math.min(1, m.t / 1.3))})`; ctx.stroke();
     }
+    drawRain();
     pops.forEach((p, n) => standing(f ? f.x : p.x, f ? (world.pipe ? world.centre[clamp(f.x | 0, 0, L - 1)] : f.y) : p.y, () => {
       const grow = Math.min(1, p.t * 7), y = 17 + (pops.length - 1 - n) * 8;
       ctx.globalAlpha = Math.min(1, (1 - p.t) * 3); ctx.textAlign = 'center'; ctx.lineJoin = 'round';
@@ -761,7 +813,7 @@
       run.loops++; buzz([15, 30, 25]); plop(0.35); ring(f.x, f.y, 16); spray(f.x, f.y, 0.5);
       award(f, 500 * e.combo, e.combo > 1 ? 'Loop x' + e.combo : 'Loop!', '#ffd25e', 7 + Math.min(e.combo, 4) * 0.6);
     } else if (e.wrap) { // the drain came round: everything on screen slides back with it
-      view.x -= e.wrap; for (const list of [trail, drops, rings, pops, motes]) for (const p of list) p.x -= e.wrap;
+      view.x -= e.wrap; for (const list of [trail, drops, rings, pops, motes, falling]) for (const p of list) p.x -= e.wrap;
     } else if (e === 'off') { plop(0.2); spray(f.x, f.y, 0.4); buzz(12); }
     else if (e === 'crash') { plop(0.6); spray(f.x, f.y, 0.7); ring(f.x, f.y, 12); buzz(60); view.shake = 1; tellOnce('crash', 'Every knock soaks the leaf. Too many and it sinks.', 4); }
     else if (e === 'aboard' || e === 'dried') {
@@ -798,7 +850,7 @@
     world.step(dt);
     if (!run.asked && launch()) { run.asked = true; if (world.rushing) tell('Tap the ghost leaf to set yours down.', 60); }
     if (run.carry) for (let x = 12; x < 24; x++) if (world.sample(world.h, x, world.centre[x]) > 0.6 && world.dropLeaf(run.carry.kind, x, world.centre[x], run.carry.soak)) { run.carry = null; showBar(); break; }
-    bits(dt);
+    bits(dt); weather(dt);
     const f = world.leaf;
     if (f && f.x > 85) dig(); // concrete lets the water run by itself, so the clock starts once the leaf is off
     if (world.rushing && !run.over && !run.moving && (!f || f.state === 'afloat')) { run.time += dt / run.pace; run.stageTime += dt / run.pace; } // real seconds, however fast the water is going

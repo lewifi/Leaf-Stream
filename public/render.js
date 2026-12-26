@@ -12,7 +12,7 @@
   uniform sampler2D Z;         // baked noise: gradient of fbm, fbm, plain noise
   uniform sampler2D A, B;      // A: ground, depth, velocity. B: mud, wetness, grass, stone
   uniform vec2 cam, res;       // camera centre in cells, canvas in pixels
-  uniform float scale, time, theme, lift, roll, raced; // roll: how far the drain has come round, so its stains and ripples do not repeat
+  uniform float scale, time, theme, lift, roll, raced, rain; // roll: how far the drain has come round, so its stains and ripples do not repeat
   //  // theme: 0 mud, 1 gutter, 2 storm drain, 3 beach. lift: how tall things stand when seen from the side
   uniform mat2 inv;            // from the screen back to the land
   uniform vec3 drain;
@@ -50,6 +50,19 @@
   // In the storm drain the water races dead straight, so its streaks are long and simply slide by.
   float race(vec2 w) {
     return noise(vec2((w.x - raced * 1.2) * .045, w.y * .75)) * .45 + noise(vec2((w.x - raced) * .07 + 31., w.y * 1.5 + 9.)) * .3 + noise(vec2((w.x - raced * 1.35) * .03 + 77., w.y * .3)) * .25;
+  }
+
+  // Raindrops landing. Each square of the land takes one drop at a time, somewhere new each time: xy tilts the water, z is the ring, w the splat.
+  vec4 drip(vec2 w, float size, float rate, float much) {
+    vec2 c = floor(w / size), f = w / size - c - .5;
+    vec3 h = fract(vec3(c.xyx) * vec3(.1031, .1030, .0973)); h += dot(h, h.yzx + 33.33);
+    float t = time * rate + fract((h.x + h.y) * h.z), p = fract(t);
+    h = fract(vec3(c.xyx + floor(t) * vec3(7.3, 3.7, 5.1)) * vec3(.1031, .1030, .0973)); h += dot(h, h.yzx + 33.33); h = fract((h.xxy + h.yzz) * h.zyx);
+    if (h.z > much) return vec4(0.);
+    vec2 d = f - (h.xy - .5) * .3;
+    float r = length(d), off = r - p * .28, fade = (1. - p) * (1. - p);
+    float ring = smoothstep(.055, .0, abs(off)) * fade;
+    return vec4(d / max(r, .01) * sin(off * 60.) * smoothstep(.09, .0, abs(off)) * fade, ring, smoothstep(.06, .02, r) * step(p, .14));
   }
 
   float box(vec2 w, float x1, float y0, float y1) { // the same beds as in sim.js
@@ -134,6 +147,13 @@
     vec3 ground = g * (vec3(.36, .42, .5) + vec3(1.05, .92, .74) * lit);
     ground += wet * (1. - gr) * pow(max(dot(n, normalize(sun + vec3(0, 0, 1))), 0.), 40.) * .22;
 
+    vec4 wetting = vec4(0.);
+    if (rain > .01) {
+      vec2 rw = wr - vec2(raced * step(1.5, theme) * step(theme, 2.5), 0.); // the drain carries its rings away with it
+      wetting = drip(rw, 9., 1.5, rain * .85) + drip(rw + 41.3, 6.1, 1.9, rain * .7);
+      ground += vec3(.55, .62, .66) * wetting.w * .5 * (1. - gr * .6);
+    }
+
     // Water
     float depth = t.y;
     // The rim is ragged and paper thin, and soaks away into the ground instead of ending in a lip.
@@ -162,7 +182,7 @@
     vec2 surf = clamp(vec2(dN.x - dN.y, dN.z - dN.w) / (2. * e), -1.2, 1.2);
     vec2 swell = texture(Z, (wr * .16 + time * vec2(.22, .1)) / 64.).xy + texture(Z, (wr * .23 - time * vec2(.12, .26) + 40.) / 64.).xy;
     swell *= 1. - pipe; surf *= 1. - pipe * .5;
-    vec3 wn = normalize(vec3(-surf * .9 - rip * .36 - swell * .22 * smoothstep(.1, .8, depth), 1.));
+    vec3 wn = normalize(vec3(-surf * .9 - rip * .36 - swell * .22 * smoothstep(.1, .8, depth) - wetting.xy * .5, 1.));
     float murk = clamp(m.x / max(depth, .15) * 3.5, 0., 1.);
     float thick = 1. - exp(-depth * (.5 + 2.2 * murk));
     float sea = theme > 2.5 ? smoothstep(620., 668., w.x) : 0.;
@@ -181,6 +201,7 @@
     // Light slides along the threads instead of sparkling.
     water += vec3(.80, .88, .90) * smoothstep(.05, .30, thread) * .22 * smoothstep(.08, .5, depth);
     water *= 1. - smoothstep(.05, .30, -thread) * .16;
+    water += vec3(.78, .87, .90) * (wetting.z * .24 + wetting.w * .5) * smoothstep(.04, .3, depth);
     // White water only where the surface is really torn: over a drop, or against a stone.
     float foam = smoothstep(.22, .7, length(surf)) * smoothstep(-.10, .22, thread + (noise(wr * .9 - vel * fract(time) * .04) - .5) * .3);
     water = mix(water, vec3(.93, .94, .91), clamp(foam, 0., .6));
@@ -277,7 +298,7 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       this.loc = {};
-      for (const n of ['Z', 'A', 'B', 'cam', 'res', 'scale', 'time', 'theme', 'lift', 'inv', 'drain', 'roll', 'raced']) this.loc[n] = gl.getUniformLocation(prog, n);
+      for (const n of ['Z', 'A', 'B', 'cam', 'res', 'scale', 'time', 'theme', 'lift', 'inv', 'drain', 'roll', 'raced', 'rain']) this.loc[n] = gl.getUniformLocation(prog, n);
       gl.uniform1i(this.loc.A, 0); gl.uniform1i(this.loc.B, 1); gl.uniform1i(this.loc.Z, 2);
     }
 
@@ -306,6 +327,7 @@
       gl.uniform1f(this.loc.lift, view.lift);
       gl.uniform1f(this.loc.roll, world.roll || 0);
       gl.uniform1f(this.loc.raced, world.raced || 0); // how far the drain's water has run
+      gl.uniform1f(this.loc.rain, view.rain || 0);
       gl.uniformMatrix2fv(this.loc.inv, false, view.inv);
       gl.uniform3f(this.loc.drain, goal ? goal.x : -99, goal ? goal.y : -99, goal ? goal.r : -9);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
