@@ -1,4 +1,4 @@
-// Leaf Creek: the world. Water, mud, stones, twigs and the leaf. No drawing in here.
+// Leaf Stream: the world. Water, mud, stones, twigs and the leaf. No drawing in here.
 // Units: 1 cell = 1 unit, for lengths and heights alike. x runs downstream, y runs across.
 (function (root) {
   'use strict';

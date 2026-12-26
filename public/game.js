@@ -1,4 +1,4 @@
-// Leaf Creek: the kid's hands, the camera, the sound, and everything drawn on top of the water.
+// Leaf Stream: the kid's hands, the camera, the sound, and everything drawn on top of the water.
 (function () {
   'use strict';
   const { World, Renderer, Leaf3D, STAGES, SLOPE, REF, L, W, START_X, PIPE, clamp, smooth } = LC;
@@ -20,6 +20,7 @@
   const here = () => STAGES[trip.stage - 1];
   function keep() { try { localStorage.setItem('leafcreek.journey', JSON.stringify(trip)); } catch { /* private mode */ } }
   const clock = t => { const d = Math.floor(t * 10); return Math.floor(d / 600) + ':' + String(Math.floor(d / 10) % 60).padStart(2, '0') + '.' + d % 10; };
+  // Saved under the old name, leafcreek, so nobody loses their place or their three letters.
   const store = { get: k => { try { return Number(localStorage.getItem('leafcreek.' + k)) || 0; } catch { return 0; } }, set: (k, v) => { try { localStorage.setItem('leafcreek.' + k, v); } catch { /* private mode */ } } };
   const view = { x: 60, y: W / 2, scale: 5, portrait: false, m: [1, 0, 0, 1], inv: [1, 0, 0, 1], lift: 0, w: 1, h: 1, look: 0, lookHold: 0, quality: 1 };
   const mouse = { x: 0, y: 0, wx: 0, wy: 0, inside: false, down: false, mode: null, lx: 0, ly: 0, charge: 0, thing: null, touch: false, id: null, sx: 0, sy: 0, gx: 0, gy: 0 };

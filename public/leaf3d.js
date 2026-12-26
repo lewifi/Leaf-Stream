@@ -1,4 +1,4 @@
-// Leaf Creek: the curled leaf as a real 3D model, seen from above, tipping with the water.
+// Leaf Stream: the curled leaf as a real 3D model, seen from above, tipping with the water.
 // It draws to its own small canvas, which game.js then places on the stream.
 (function () {
   'use strict';

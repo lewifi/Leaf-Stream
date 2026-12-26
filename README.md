@@ -1,4 +1,4 @@
-# Leaf Creek
+# Leaf Stream
 
 A small browser game about putting a leaf in a stream after the rain.
 

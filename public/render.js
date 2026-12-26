@@ -1,4 +1,4 @@
-// Leaf Creek: draws the mud and water (WebGL2). Things and the leaf are drawn over it in game.js.
+// Leaf Stream: draws the mud and water (WebGL2). Things and the leaf are drawn over it in game.js.
 (function () {
   'use strict';
   const { L, W, N, SLOPE } = LC;
