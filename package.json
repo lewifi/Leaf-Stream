@@ -1,0 +1,14 @@
+{
+  "name": "leaf-creek",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Put a leaf in the stream after the rain. Lives at leafstream.ephix.net",
+  "scripts": {
+    "dev": "wrangler dev",
+    "test": "node sim.test.js",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}

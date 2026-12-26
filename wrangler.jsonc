@@ -1,0 +1,11 @@
+{
+	// leafstream.ephix.net: static files, plus a small Worker that keeps the top 20.
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "leafstream-ephix",
+	"main": "src/worker.js",
+	"compatibility_date": "2026-12-01",
+	"assets": { "directory": "./public", "run_worker_first": ["/api/*"] },
+	"d1_databases": [{ "binding": "DB", "database_name": "leaf-creek", "database_id": "0d32acc4-677e-49a3-8e61-8febe6c512fa" }],
+	"ratelimits": [{ "name": "LIMIT", "namespace_id": "7301", "simple": { "limit": 20, "period": 60 } }],
+	"routes": [{ "pattern": "leafstream.ephix.net", "custom_domain": true }]
+}
