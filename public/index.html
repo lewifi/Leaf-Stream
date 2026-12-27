@@ -71,6 +71,9 @@
   #sound[aria-pressed=true] { background: rgba(38, 28, 18, .82); color: inherit; }
   body:has(#pad:not([hidden])) #sound { bottom: 162px; }
   body:has(#pad.side:not([hidden])) #sound { left: 144px; bottom: 16px; }
+  #scores { display: grid; gap: 1px; padding: 8px 16px; text-align: right; line-height: 1.25; }
+  #scores { max-width: calc(100vw - 86px); }
+  #scores b { color: #ffd25e; font-size: 17px; } #scores span { font-size: 14px; opacity: .88; }
   #scores[hidden] { display: none; }
   #board { width: min(360px, calc(100vw - 28px)); max-height: calc(100dvh - 40px); margin: 20px auto auto; padding: 18px; overflow: auto; border: 0; border-radius: 16px; background: #2b2016; color: inherit; font: inherit; }
   #board::backdrop { background: rgba(12, 9, 6, .6); }
@@ -111,7 +114,7 @@
   <button id="fresh">New stream</button>
 </div>
 <button id="sound" aria-label="Sound" aria-pressed="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.500V5.500L7.500 9.500z" fill="currentColor"/><path class="on" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
-<button id="scores">Top 20</button>
+<button id="scores"><b id="best">Top 20</b><span id="chase">Reach the sea to get your name up</span></button>
 <dialog id="board" aria-labelledby="boardName">
   <header><h2 id="boardName">Top 20</h2><button id="shut">Close</button></header>
   <p id="note" role="status"></p>

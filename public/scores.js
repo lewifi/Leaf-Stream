@@ -18,7 +18,14 @@
     li.append(cell(rank), cell(p.name, 'who'), cell(p.points.toLocaleString('en-GB')), cell(clock(p.time)));
     return li;
   }
+  // The button on the first screen says who there is to beat, so nobody has to go looking for the board.
+  function tease({ top, you }) {
+    const n = p => p.points.toLocaleString('en-GB'), first = top[0];
+    $('#best').textContent = !first ? 'Top 20: nobody yet' : you && you.rank === 1 ? `Top score: you, ${n(you)}` : `Top score: ${first.name} ${n(first)}`;
+    $('#chase').textContent = !you ? 'Reach the sea to get your name up' : you.rank === 1 ? 'See who is chasing you' : `You are number ${you.rank.toLocaleString('en-GB')} with ${n(you)}`;
+  }
   function show(data) {
+    tease(data);
     rows.replaceChildren(...data.top.map((p, i) => row(i + 1, p, p.name === me.name)));
     if (!data.top.length) rows.append(cell('Nobody yet. Get a leaf to the sea and the top spot is yours.', 'empty'));
     const outside = data.you && data.you.rank > 20;
@@ -74,7 +81,7 @@
   $('#shut').onclick = () => dialog.close();
   dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
   $('#scores').onclick = () => open();
-  if (waiting && me.name) send();
+  if (waiting && me.name) send().then(ok => ok || load()); else load();
 
   LC.scores = {
     get open() { return dialog.open; },
