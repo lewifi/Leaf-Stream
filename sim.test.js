@@ -55,6 +55,16 @@ function play(seed, stage, passes, straight = false, kind = 'curled', riders = 0
   check(w.leaf.x < 200, `20s of nothing but shoving gets it to x=${Math.round(w.leaf.x)}`);
 }
 
+// Tricks: a tap on the beat scores, a sloppy one starts the chain over, and none can be had twice.
+{
+  const w = new World(7, 3), near = t => ({ kind: 'wheel', t, mark: w.marks.find(m => !m.done) });
+  check(w.marks.map(m => m.kind).join() === 'wheel,grate,wheel,grate,wheel', 'five places to spin off in the gutter');
+  w.dropLeaf('curled', 40, w.centre[40]) || (w.leaf = Object.assign({}, { state: 'afloat', x: 40, y: 27, vx: 0, vy: 0 }));
+  const one = near(0.05), got = [w.leap(one), w.leap(one), w.leap(near(-0.2)), w.leap(near(0.5)), w.leap(near(0.9))];
+  check(got.join() === '3,0,2,1,0', 'graded by timing, once each: ' + got.join());
+  check(w.events.filter(e => e.trick).map(e => e.combo).join() === '1,2,0', 'a sloppy one ends the chain');
+}
+
 // The storm drain. hands: 0 lets go, 1 steers for the gaps, 2 steers and loops whenever it can.
 function ride(seed, riders, hands, slow = 0) {
   const w = new World(seed, 4); w.riders = riders; w.release();

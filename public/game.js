@@ -11,12 +11,13 @@
   const params = new URLSearchParams(location.search);
   // One journey, five short stages, garden to sea. It picks up at the stage you left, so it fits in a bus ride.
   const saved = () => { try { const s = JSON.parse(localStorage.getItem('leafcreek.journey')); return s && STAGES[s.stage - 1] ? s : null; } catch { return null; } };
-  const fresh = () => ({ seed: (Math.random() * 1e6) | 0, stage: 1, bugs: 0, time: 0, points: 0 });
+  const fresh = () => ({ seed: (Math.random() * 1e6) | 0, stage: 1, bugs: 0, time: 0, points: 0, from: 0 });
   let trip = params.has('seed') || params.has('stage') ? Object.assign(fresh(), { seed: Number(params.get('seed')) || 1, stage: clamp(Number(params.get('stage')) || 1, 1, STAGES.length), skipped: Number(params.get('stage')) > 1 }) : saved() || fresh();
+  if (trip.from === undefined) trip.from = trip.time; // when this stage began, on the whole run's clock
   let world = new World(trip.seed, trip.stage);
   let tool = 'stick', leafKind = 'curled';
   const leaf3d = new Leaf3D();
-  const run = { bugs: trip.bugs, points: trip.points || 0, loops: 0, pace: 1, over: false, moving: 0, time: trip.time, stageTime: 0, carry: null, asked: false };
+  const run = { bugs: trip.bugs, points: trip.points || 0, tricks: 0, perfect: 0, pace: 1, over: false, moving: 0, time: trip.time, stageTime: 0, carry: null, asked: false };
   const here = () => STAGES[trip.stage - 1];
   function keep() { try { localStorage.setItem('leafcreek.journey', JSON.stringify(trip)); } catch { /* private mode */ } }
   const clock = t => { const d = Math.floor(t * 10); return Math.floor(d / 600) + ':' + String(Math.floor(d / 10) % 60).padStart(2, '0') + '.' + d % 10; };
@@ -101,7 +102,7 @@
     world.riders = trip.bugs;
     trail.length = pops.length = 0;
     if (world.pipe) setTool('stick');
-    Object.assign(run, { bugs: trip.bugs, points: trip.points || 0, loops: 0, over: false, moving: 0, stageTime: 0, carry: null, asked: false });
+    Object.assign(run, { bugs: trip.bugs, points: trip.points || 0, tricks: 0, perfect: 0, over: false, moving: 0, stageTime: 0, carry: null, asked: false });
     resize();
   }
   function begin(anew) {
@@ -121,14 +122,19 @@
     return quickest ? (before ? 'Your fastest yet!' : 'Now beat it') : 'Best ' + clock(before);
   }
   const veil = $('#veil');
+  // Time is points: so many for every second inside the target. Leaves lost on the way have used up some of it.
+  const TARGET = { garden: 40, verge: 40, gutter: 45, tunnel: 35, beach: 40 }, A_SECOND = 20;
+  const quick = () => Math.max(0, Math.floor(TARGET[here().key] - (run.time - trip.from))) * A_SECOND;
+  const tricks = () => run.tricks ? `${run.tricks} trick${run.tricks > 1 ? 's' : ''}${run.perfect ? ', ' + run.perfect + ' perfect' : ''}` : '';
   // Down it goes: the same leaf, a little drier, comes out at the next stage.
   function nextStage() {
+    const speed = quick(); run.points += speed;
     const old = world.leaf, note = beat('best.' + here().key + (here().key === 'tunnel' ? '.4' : ''), run.stageTime);
-    $('#where').textContent = `${here().name} in ${clock(run.stageTime)}\n${note}${run.loops ? '\n' + run.loops + (run.loops > 1 ? ' loops' : ' loop') : ''}\n${run.points.toLocaleString('en-GB')} points\n\nNext: ${STAGES[trip.stage].name.toLowerCase()}`;
+    $('#where').textContent = `${here().name} in ${clock(run.stageTime)}\n${note}${tricks() ? '\n' + tricks() : ''}${speed ? '\n+' + speed.toLocaleString('en-GB') + ' for speed' : ''}\n${run.points.toLocaleString('en-GB')} points\n\nNext: ${STAGES[trip.stage].name.toLowerCase()}`;
     run.moving = 1;
     world.leaf = null;
     showBar();
-    trip = { seed: trip.seed, stage: trip.stage + 1, bugs: run.bugs, points: run.points, time: run.time, skipped: trip.skipped };
+    trip = { seed: trip.seed, stage: trip.stage + 1, bugs: run.bugs, points: run.points, time: run.time, from: run.time, skipped: trip.skipped };
     keep();
     veil.classList.add('on');
     setTimeout(() => {
@@ -143,12 +149,13 @@
     }, 2300);
   }
   function atSea(f) {
+    const speed = quick(); run.points += speed;
     run.over = true; plop(0.2); buzz([20, 60, 20, 60, 40]); ring(f.x, f.y, 14);
     beat('best.' + here().key + (here().key === 'tunnel' ? '.4' : ''), run.stageTime);
     const note = trip.skipped ? '' : beat('best.sea', run.time), top = store.get('best.points');
     if (!trip.skipped && run.points > top) store.set('best.points', run.points);
     const tally = `${run.points.toLocaleString('en-GB')} points${trip.skipped || !top ? '' : run.points > top ? ', your most yet' : ', best ' + top.toLocaleString('en-GB')}.`;
-    tell(`Out to sea! Garden to ocean in ${clock(run.time)}${run.bugs ? ', with ' + count(run.bugs) : ''}. ${note}. ${tally}`.replace('!.', '!'), 600);
+    tell(`Out to sea! Garden to ocean in ${clock(run.time)}${run.bugs ? ', with ' + count(run.bugs) : ''}. ${note ? note + '. ' : ''}${speed ? '+' + speed.toLocaleString('en-GB') + ' for speed. ' : ''}${tally}`.replace('!.', '!'), 600);
     if (!trip.skipped) { const done = { points: run.points, time: run.time }; setTimeout(() => LC.scores.finish(done), 1600); }
     trip = Object.assign({}, trip, { done: true });
     try { localStorage.removeItem('leafcreek.journey'); } catch { /* private mode */ }
@@ -246,6 +253,10 @@
     const got = world.splash(x, y, p);
     if (got > 0.05) { spray(x, y, p * got * 0.8); ring(x, y, 7 + p * 9); plop(p * got); buzz(10 + p * 25); }
   }
+  function trickNear() { // a tap near the leaf when there is something to leap
+    const cue = world.pipe ? null : world.cue(), f = world.leaf;
+    return cue && world.grade(cue.t) && Math.hypot(mouse.wx - f.x, mouse.wy - f.y) < 45 ? cue : null;
+  }
   top.addEventListener('pointerdown', e => {
     // In the drain one thumb steers on the pad and any tap on the picture splashes. A mouse splashes with the right button.
     if (world.pipe && world.leaf && world.leaf.state === 'afloat' && !run.moving) {
@@ -260,7 +271,7 @@
     if (mouse.down || run.moving) return;
     e.preventDefault(); startAudio(); place(e);
     top.setPointerCapture(e.pointerId);
-    mouse.id = e.pointerId; mouse.down = true; mouse.mode = null;
+    mouse.id = e.pointerId; mouse.down = true; mouse.mode = mouse.cue = null;
     mouse.lx = mouse.wx; mouse.ly = mouse.wy; mouse.sx = mouse.px = mouse.x; mouse.sy = mouse.py = mouse.y;
     if (!world.leaf && !run.carry && world.flowing && e.button !== 2) {
       // On the water, set it down right there. Near enough, and it goes where the ghost leaf is.
@@ -279,6 +290,8 @@
     if (mouse.thing) {
       mouse.mode = 'carry'; buzz(8); dig();
       mouse.gx = mouse.thing.x - mouse.wx; mouse.gy = mouse.thing.y - mouse.wy;
+    } else if ((mouse.cue = trickNear())) {
+      mouse.mode = 'splash'; mouse.charge = 0; // judged from when the finger went down
     } else if (tool === 'stick' && world.sample(world.h, mouse.wx, mouse.wy) > 0.06) {
       mouse.mode = 'splash'; mouse.charge = 0; // tap to splash; moving off turns it into a scrape
     } else { mouse.mode = tool; work(mouse.wx, mouse.wy); }
@@ -293,7 +306,7 @@
       return;
     }
     if (mouse.down && (mouse.mode === 'placed' || (mouse.mode === 'splash' && !(e.buttons & 2) && mouse.charge < 0.3))
-      && Math.hypot(mouse.x - mouse.sx, mouse.y - mouse.sy) > (mouse.touch ? 11 : 6)) mouse.mode = 'stick';
+      && Math.hypot(mouse.x - mouse.sx, mouse.y - mouse.sy) > (mouse.touch ? 11 : 6)) mouse.mode = mouse.mode === 'placed' ? 'stick' : tool;
   });
   top.addEventListener('pointerleave', () => { if (!mouse.down) mouse.inside = false; });
   function letGo(e, cancelled) {
@@ -303,7 +316,7 @@
     if (mouse.mode === 'carry') {
       const t = mouse.thing; mouse.thing = null;
       if (world.putDown(t)) { spray(t.x, t.y, 0.15); plop(0.1); }
-    } else if (mouse.mode === 'splash' && !cancelled) {
+    } else if (mouse.mode === 'splash' && !cancelled && !(mouse.cue && mouse.charge < 0.5 && world.leap(mouse.cue))) {
       wave(mouse.wx, mouse.wy, clamp(mouse.charge, 0.45, 1)); // a tap is a good wave, a hold is a big one
     }
     mouse.mode = null;
@@ -712,6 +725,7 @@
         ctx.lineWidth = thick * (0.4 + 0.6 * fade); ctx.strokeStyle = `rgba(240, 250, 250, ${alpha * fade})`; ctx.stroke();
       }
     }
+    drawBreakers();
     for (const r of rings) {
       ctx.beginPath(); ctx.arc(r.x, r.y, 1 + r.size * Math.sqrt(r.t), 0, 7);
       ctx.lineWidth = 0.7 * (1 - r.t) + 0.05; ctx.strokeStyle = `rgba(255, 252, 240, ${0.6 * (1 - r.t)})`; ctx.stroke();
@@ -725,7 +739,8 @@
     if (view.rain > 0.02) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = `rgba(24, 36, 52, ${view.rain * 0.16})`; ctx.fillRect(0, 0, top.width, top.height); ctx.restore(); } // under the cloud; the leaf stays bright
     if (world.pipe) drawTrail();
     if (f && f.state !== 'sunk' && (f.up !== undefined || f.state === 'drained')) on(f.x, f.y, () => drawPipeLeaf(f));
-    else if (f && f.state !== 'sunk') on(f.x, f.y, () => { drawLeaf(f.x, f.y, f.a, f.kind, f.soak, f.state === 'drained' ? f.sink : 0, 0, f.tx, f.ty); drawSoak(f); });
+    else if (f && f.state !== 'sunk') on(f.x, f.y, () => { drawFloating(f); drawSoak(f); });
+    if (f && f.state === 'afloat' && !run.moving) on(f.x, f.y, () => drawCue(f));
     drawBugs(f);
     for (const t of things) if (hides(t)) thing(t);
     const spot = launch();
@@ -763,6 +778,35 @@
       if (high <= 0 || Math.hypot(p.x - q.x, p.y - q.y) > 25) continue;
       ctx.beginPath(); ctx.moveTo(q.x + off, q.y); ctx.lineTo(p.x + off, p.y);
       ctx.lineWidth = wide * (0.25 + 0.75 * age) * (1 + p.up / PIPE * 0.35); ctx.strokeStyle = `rgba(${light}, ${(off < 0 ? 0.75 * (0.5 + 0.5 * Math.sin(i * 1.9 + world.time * 9)) : 0.2) * age * high})`; ctx.stroke();
+    }
+  }
+  function drawFloating(f) { // on the water, or turning over above it
+    const p = f.hop > 0 ? 1 - f.hop : 0, up = Math.sin(Math.PI * p) * 6, over = p * Math.PI * 2 * (f.spins || 1);
+    ctx.save(); ctx.translate(f.x, f.y);
+    if (p) { const big = 1 + up * 0.06, flat = f.kind === 'curled' ? 1 : 0.15 + 0.85 * Math.abs(Math.cos(over)); ctx.scale(big, big * flat); }
+    drawLeaf(0, 0, f.a, f.kind, f.soak, 0, up, f.tx + (f.kind === 'curled' ? over : 0), f.ty);
+    ctx.restore();
+  }
+  // Closes on the leaf as the moment comes, and turns gold when it is right.
+  function drawCue(f) {
+    const cue = world.cue();
+    if (!cue || cue.t > 1.2 || cue.t < -0.32 || f.loop) return;
+    const good = world.grade(cue.t), r = 8.5 + Math.max(0, cue.t) * 21, colour = good === 3 ? '255, 210, 94' : good === 2 ? '185, 240, 160' : '255, 250, 235', a = Math.min(1, (1.2 - cue.t) * 3);
+    for (const [size, wide, c, alpha] of [[8.5, 0.5, colour, 0.55], [r, 2.2, '20, 22, 18', 0.35], [r, good === 3 ? 1.9 : 1.1, colour, 0.95]]) {
+      ctx.beginPath(); ctx.arc(f.x, f.y, size, 0, 7); ctx.lineWidth = wide; ctx.strokeStyle = `rgba(${c}, ${alpha * a})`; ctx.stroke();
+    }
+  }
+  // Breakers run up the sand from the sea: a ragged line of foam with a thin sheet of water behind it.
+  function drawBreakers() {
+    ctx.lineCap = ctx.lineJoin = 'round';
+    for (const b of world.breakers) {
+      const f = world.leaf, a = Math.min(1, b.age * 1.6) * (f ? smooth(-68, -20, b.x - f.x) : 1), t = world.time;
+      const edge = (y, back) => b.x + back + 2.6 * Math.sin(y * 0.11 + t * 1.3) + 1.3 * Math.sin(y * 0.29 - t * 2.1) + ((y - 72) / 26) ** 2;
+      const line = back => { for (let y = -9; y <= 153; y += 3) ctx[y > -9 ? 'lineTo' : 'moveTo'](edge(y, back * (1 + 0.3 * Math.sin(y * 0.2 + back))), y); };
+      const g = ctx.createLinearGradient(b.x, 0, b.x + 34, 0);
+      g.addColorStop(0, `rgba(190, 222, 222, ${0.42 * a})`); g.addColorStop(1, 'rgba(150, 196, 200, 0)');
+      ctx.beginPath(); line(0); ctx.lineTo(b.x + 40, 153); ctx.lineTo(b.x + 40, -9); ctx.closePath(); ctx.fillStyle = g; ctx.fill();
+      for (const [back, wide, alpha] of [[1.2, 3.4, 0.35], [0, 1.7, 0.95], [6, 0.9, 0.5], [12, 0.7, 0.3]]) { ctx.beginPath(); line(back); ctx.lineWidth = wide; ctx.strokeStyle = `rgba(246, 252, 250, ${alpha * a})`; ctx.stroke(); }
     }
   }
   function drawPipeLeaf(f) { // up the walls of the drain, or on edge between the bars of a grate
@@ -808,13 +852,18 @@
   function award(f, points, text, colour, size = 6) {
     run.points += points; pops.push({ x: f.x, y: f.y, t: 0, text: text + ' +' + points, colour, size });
   }
+  const NAMES = { loop: 'Loop', wheel: 'Spin', grate: 'Hop', wave: 'Jump' };
   function happened(e, f) {
-    if (e.trick === 'loop') {
-      run.loops++; buzz([15, 30, 25]); plop(0.35); ring(f.x, f.y, 16); spray(f.x, f.y, 0.5);
-      award(f, 500 * e.combo, e.combo > 1 ? 'Loop x' + e.combo : 'Loop!', '#ffd25e', 7 + Math.min(e.combo, 4) * 0.6);
+    if (e.trick) { // worth more the better it was timed, and more again for each good one in a row
+      const chain = Math.max(1, e.combo);
+      run.tricks++; if (e.grade === 3) run.perfect++;
+      buzz([15, 30, 25]); plop(0.35); ring(f.x, f.y, 8 + e.grade * 4); spray(f.x, f.y, 0.15 + e.grade * 0.15);
+      award(f, e.grade * 100 * chain, (e.grade === 3 ? 'Perfect' : e.grade === 2 ? 'Great' : NAMES[e.trick]) + (chain > 1 ? ' x' + chain : ''), ['', '#fff1cf', '#b9f0a0', '#ffd25e'][e.grade], 5.5 + e.grade * 0.7 + Math.min(chain, 5) * 0.3);
     } else if (e.wrap) { // the drain came round: everything on screen slides back with it
       view.x -= e.wrap; for (const list of [trail, drops, rings, pops, motes, falling]) for (const p of list) p.x -= e.wrap;
-    } else if (e === 'off') { plop(0.2); spray(f.x, f.y, 0.4); buzz(12); }
+    } else if (e.off) { if (e.off > 1) ring(f.x, f.y, 6 + e.off * 5); plop(0.2); spray(f.x, f.y, 0.4); buzz(12); }
+    else if (e === 'missed') tellOnce('missed' + run.tricks, 'Tap by the leaf just as the ring closes on it. Each good one in a row is worth more.', 6);
+    else if (e === 'slap') { plop(0.6); spray(f.x, f.y, 0.6); ring(f.x, f.y, 12); buzz(40); view.shake = 0.7; tellOnce('slap', 'Caught by the wave. Tap by the leaf as the ring closes to jump the next one.', 5); }
     else if (e === 'crash') { plop(0.6); spray(f.x, f.y, 0.7); ring(f.x, f.y, 12); buzz(60); view.shake = 1; tellOnce('crash', 'Every knock soaks the leaf. Too many and it sinks.', 4); }
     else if (e === 'aboard' || e === 'dried') {
       run.bugs++; award(f, 100, e === 'dried' ? 'Dried off' : 'Ladybird', e === 'dried' ? '#b9f0a0' : '#ffb3a0', 5); plop(0); buzz(15); ring(f.x, f.y, 10);
@@ -831,12 +880,14 @@
   function score() {
     const goal = store.get('best.' + here().key + (here().key === 'tunnel' ? '.4' : '')), sep = '  \u00b7  ';
     const text = [here().name, clock(run.stageTime), goal ? 'best ' + clock(goal) : ''].filter(Boolean).join(sep) + '\n'
-      + [trip.stage + ' of ' + STAGES.length, run.bugs ? count(run.bugs) : '', run.points ? run.points.toLocaleString('en-GB') + ' points' : '', trip.stage > 1 ? 'total ' + clock(run.time) : ''].filter(Boolean).join(sep);
+      + [trip.stage + ' of ' + STAGES.length, run.bugs ? count(run.bugs) : '', run.points ? run.points.toLocaleString('en-GB') + ' points' : '', !run.over && !run.moving && quick() ? 'speed +' + quick().toLocaleString('en-GB') : ''].filter(Boolean).join(sep);
     if (text !== shown) $('#score').textContent = shown = text;
   }
   function coach(f) {
     if (f.state !== 'afloat') return;
-    if (world.pipe) { if (f.th !== undefined && f.x > 200 && !f.hurt && world.ready()) tellOnce('loop', mouse.touch ? 'Gold ends lit? Slide all the way to one and it loops.' : 'Gold edge? Steer over it and it loops.', 5); else if (f.x > 290) tellOnce('surge', mouse.touch ? 'Tap the water behind the leaf for a burst of speed.' : 'Right click behind the leaf for a burst of speed.', 5); return; }
+    if (world.pipe) { if (f.th !== undefined && f.x > 200 && !f.hurt && world.ready()) tellOnce('loop', mouse.touch ? 'Slide right to a gold end just as the ring closes. The later you leap, the more it scores.' : 'Steer over a gold edge just as the ring closes. The later you leap, the more it scores.', 7); else if (f.x > 290) tellOnce('surge', mouse.touch ? 'Tap the water behind the leaf for a burst of speed.' : 'Right click behind the leaf for a burst of speed.', 5); return; }
+    const cue = world.cue();
+    if (cue && cue.t < 1.8) tellOnce(cue.kind, cue.kind === 'wave' ? 'Here comes a breaker. Tap by the leaf as the ring closes to jump it.' : cue.kind === 'wheel' ? 'Tap by the leaf just as the ring closes to spin off the wheel.' : 'Same again to hop the side drain.', 5);
     if (f.stuck > 2.5) tellOnce('stuck' + trip.stage, 'Stuck? Tap just behind it for a wave, or push it with your finger.', 7);
     else if (world.rushing && f.age > 7 && f.x > 60 && f.stuck < 1) tellOnce('splash', 'Tap the water behind the leaf to send a wave. Too close soaks it.', 7);
     else if (f.age > 28) tellOnce('bugs', 'Ladybirds want a lift. Carve the path past them.', 6);

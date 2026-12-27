@@ -24,6 +24,7 @@
     { key: 'tunnel', name: 'The storm drain' },
     { key: 'beach', name: 'The beach' },
   ];
+  const PERFECT = 0.14, GREAT = 0.32, CLOSE = 0.6; // tricks: how many seconds either side of the moment
   const START_X = 70;        // leaves can be dropped upstream of here
 
   const LEAVES = {
@@ -88,6 +89,9 @@
       this.leaf = null;
       this.events = [];
       this.buildLand();
+      // Places in the gutter to spin off: each wheel, and each side drain. On the beach the breakers come to you.
+      this.marks = this.theme !== 'gutter' ? [] : [...this.things.filter(t => t.look === 'tyre').map(t => ({ kind: 'wheel', x: t.x })), ...this.gullies.map(g => ({ kind: 'grate', x: g.x }))].sort((a, b) => a.x - b.x);
+      this.breakers = []; this.toBreaker = 0.6;
       this.resetWater();
     }
 
@@ -518,6 +522,7 @@
       if (this.rushing) this.flowTime += dt;
       if (this.waves.length) this.waveStep(dt);
       if (this.theme === 'tunnel') this.driftStep(dt);
+      if (this.leaf && this.leaf.state === 'afloat' && !this.pipe && this.rushing) this.trickStep(dt);
       if (this.leaf) this.pipe && this.leaf.state === 'afloat' ? this.pipeStep(dt) : this.leafStep(dt);
     }
 
@@ -582,6 +587,51 @@
         if (add > 0.05 && y > 16) { stone[i] *= 0.8; if (stone[i] < 0.5) n2[i] = N2_MUD; }
         if (h[i] > 0.05) mud[i] += add * 0.1;
       });
+    }
+
+    // ---- tricks, all of them a matter of timing ----
+    // The next moment to act, and how many seconds away it is. In the drain: leap just before the rubble.
+    cue() {
+      const f = this.leaf;
+      if (!f || f.state !== 'afloat' || f.hop > 0) return null;
+      if (this.pipe) {
+        if (f.th === undefined || !this.ready()) return null;
+        const row = this.barriers.find(b => b.x > 80 && b.x - 10 > f.x);
+        return row ? { kind: 'loop', t: (row.x - 10 - f.x) / f.vx - PERFECT } : null;
+      }
+      let best = null;
+      for (const m of [...this.marks, ...this.breakers]) if (!m.done) {
+        const t = this.away(m);
+        if (t > -CLOSE && (!best || t < best.t)) best = { kind: m.kind, t, mark: m };
+      }
+      return best;
+    }
+    away(m) { const f = this.leaf; return (m.x - f.x) / (m.kind === 'wave' ? Math.max(f.vx, 0) + 22 : Math.max(f.vx, 14)); }
+    grade(t) { t = Math.abs(t); return t < PERFECT ? 3 : t < GREAT ? 2 : t < CLOSE ? 1 : 0; }
+    leap(cue) { // off the water, over and round, and away faster
+      const f = this.leaf, grade = cue && cue.mark && !cue.mark.done && f && f.state === 'afloat' ? this.grade(cue.t) : 0;
+      if (!grade) return 0;
+      cue.mark.done = true;
+      f.hop = 1; f.spins = grade === 3 ? 2 : 1; f.combo = grade > 1 ? (f.combo || 0) + 1 : 0;
+      f.vx += 6 + 4 * grade; f.loose = 0.7;
+      this.events.push({ trick: cue.kind, grade, combo: f.combo });
+      return grade;
+    }
+    trickStep(dt) {
+      const f = this.leaf;
+      f.hop = Math.max(0, (f.hop || 0) - dt / 0.8);
+      for (const m of this.marks) if (!m.done && this.away(m) < -CLOSE) { m.done = true; f.combo = 0; this.events.push('missed'); }
+      if (this.theme !== 'beach') return;
+      for (const b of this.breakers) {
+        b.x -= 22 * dt; b.age += dt;
+        if (!b.done && this.away(b) < -CLOSE) { // caught by it: a slap, a wetting, and a lift off whatever it was stuck on
+          b.done = true; f.combo = 0; f.vx *= 0.4; f.soak += 0.09; f.loose = 0.3; this.events.push('slap');
+        }
+      }
+      this.breakers = this.breakers.filter(b => b.x > f.x - 70 && b.x > 40);
+      if (f.x > 85 && f.x < 570 && this.breakers.every(b => b.done) && (this.toBreaker -= dt) < 0) {
+        this.breakers.push({ kind: 'wave', x: Math.min(f.x + 135, SHORE + 20), age: 0 }); this.toBreaker = 0.6;
+      }
     }
 
     // power 0..1. Shoves the water, shoves the leaf, soaks the leaf.
@@ -741,8 +791,8 @@
       if (f.loop) { // over the top and down the other side
         f.om = f.loop * 5.6; f.th += f.om * dt;
         if (Math.abs(f.th) >= Math.PI * 2) {
-          f.th = 0; f.om = f.loop * 1.5; f.loop = 0; f.vx *= 0.75; f.combo++;
-          this.events.push({ trick: 'loop', combo: f.combo });
+          f.th = 0; f.om = f.loop * 1.5; f.loop = 0; f.vx *= 0.75; f.combo = f.grade > 1 ? f.combo + 1 : 0; // only good ones build a chain
+          this.events.push({ trick: 'loop', grade: f.grade, combo: f.combo });
         }
       } else {
         const held = this.steer !== null && this.steer !== undefined, aim = held ? onWall(this.steer, f.x) : 0;
@@ -751,7 +801,11 @@
         if (Math.abs(f.th) > EDGE) { f.th = Math.sign(f.th) * EDGE; f.om = 0; } // no water, no leaf
         const top = this.top();
         f.vx += (top * (f.surge ? 1.5 : 1) * (1 - 0.12 * Math.abs(f.th)) - f.vx) * (1 - Math.exp(-(f.surge ? 4 : f.vx < top * 0.6 ? 1.6 : 0.5) * dt));
-        if (held && Math.abs(this.steer) > 37 && Math.abs(f.th) > EDGE - 0.08 && f.th * this.steer > 0 && this.ready()) { f.loop = Math.sign(f.th); this.events.push('off'); }
+        if (held && Math.abs(this.steer) > 37 && Math.abs(f.th) > EDGE - 0.08 && f.th * this.steer > 0 && this.ready()) {
+          const cue = this.cue();
+          f.grade = Math.max(1, cue ? this.grade(cue.t) : 1); f.loop = Math.sign(f.th);
+          this.events.push({ off: f.grade });
+        }
       }
       f.x += f.vx * dt;
       if (f.x > 440 && this.lap < LAPS) this.comeRound();

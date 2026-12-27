@@ -23,8 +23,8 @@ async function post(request, env) {
   try { sent = await request.json(); } catch { return json({ error: 'bad' }, 400); }
   const { key, points, time } = sent || {};
   if (typeof key !== 'string' || !/^[0-9a-f-]{36}$/.test(key)) return json({ error: 'bad' }, 400);
-  // Only runs that could have happened: points come in hundreds, and nobody gets five stages done in a minute.
-  if (!Number.isInteger(points) || points < 0 || points > 60000 || points % 100 || typeof time !== 'number' || !(time >= 60 && time < 360000)) return json({ error: 'bad' }, 400);
+  // Only runs that could have happened: points come in tens, and nobody gets five stages done in a minute.
+  if (!Number.isInteger(points) || points < 0 || points > 100000 || points % 10 || typeof time !== 'number' || !(time >= 60 && time < 360000)) return json({ error: 'bad' }, 400);
 
   const db = env.DB, print = await fingerprint(key), now = Math.floor(Date.now() / 1000);
   const find = () => db.prepare('SELECT name, points, time FROM players WHERE key = ?').bind(print).first();

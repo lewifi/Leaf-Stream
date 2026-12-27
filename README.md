@@ -10,9 +10,9 @@ You play the kid, not the leaf. Dig a channel through the mud, clear the twigs, 
 
 1. **The garden**: rain spills over the yard until you dig it a way down.
 2. **The rocky verge**: rock will not budge, so find the gaps.
-3. **The gutter**: clear the silt, go round the wheels and wall off the side drains.
-4. **The storm drain**: no digging here. Steer through the rubble, and loop up the walls for points.
-5. **The beach**: carve the last stretch to the sea.
+3. **The gutter**: clear the silt, go round the wheels and wall off the side drains. Spin off the wheels and hop the drains for points.
+4. **The storm drain**: no digging here. Steer through the rubble, and loop up the walls for points. The later you leap, the more it scores.
+5. **The beach**: carve the last stretch to the sea, and jump the breakers on the way.
 
 ## How to play
 
@@ -20,6 +20,8 @@ You play the kid, not the leaf. Dig a channel through the mud, clear the twigs, 
 - **Tap the water behind the leaf** to send a wave that carries it. Too close and you soak it.
 - **Ladybirds** climb aboard if you pass them. They dry the leaf out, and their weight makes it faster.
 - **In the storm drain**, slide your thumb on the pad to steer. When the ends light up gold, slide all the way to one to loop.
+- **Tricks are all timing.** A ring closes on the leaf: act just as it shuts. In the gutter and on the beach, tap by the leaf. Perfect is 300, Great is 200, anything else is 100. Each Great or Perfect in a row multiplies the next, with no limit.
+- **Speed is points.** The bonus at the top ticks down until you reach the end of the level. Lost leaves use up time too.
 - Finish a run to put three letters on the **top 20**.
 
 ## How it works
