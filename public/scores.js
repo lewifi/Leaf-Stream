@@ -22,12 +22,12 @@
   function tease({ top, you }) {
     const n = p => p.points.toLocaleString('en-GB'), first = top[0];
     $('#best').textContent = !first ? 'Top 20: nobody yet' : you && you.rank === 1 ? `Top score: you, ${n(you)}` : `Top score: ${first.name} ${n(first)}`;
-    $('#chase').textContent = !you ? 'Reach the sea to get your name up' : you.rank === 1 ? 'See who is chasing you' : `You are number ${you.rank.toLocaleString('en-GB')} with ${n(you)}`;
+    $('#chase').textContent = !you ? 'Complete all 5 levels to get on the board' : you.rank === 1 ? 'See who is chasing you' : `You are number ${you.rank.toLocaleString('en-GB')} with ${n(you)}`;
   }
   function show(data) {
     tease(data);
     rows.replaceChildren(...data.top.map((p, i) => row(i + 1, p, p.name === me.name)));
-    if (!data.top.length) rows.append(cell('Nobody yet. Get a leaf to the sea and the top spot is yours.', 'empty'));
+    if (!data.top.length) rows.append(cell('Nobody yet. Complete all 5 levels and the top spot is yours.', 'empty'));
     const outside = data.you && data.you.rank > 20;
     mineEl.replaceChildren(...outside ? [row(data.you.rank, data.you, true)] : []);
   }
@@ -64,7 +64,7 @@
     } catch { note.textContent = 'No signal. Your run is kept, and goes up next time.'; return false; } finally { busy = false; }
   }
   async function open(text) {
-    note.textContent = text || (me.name ? `You are ${me.name}.` : waiting ? 'Your last run is waiting for a name.' : 'Finish a run, garden to sea, to get on the board.');
+    note.textContent = text || (me.name ? `You are ${me.name}.` : waiting ? 'Your last run is waiting for a name.' : 'Complete all 5 levels to get on the board.');
     form.hidden = !!me.name || !waiting;
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;

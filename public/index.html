@@ -72,7 +72,7 @@
   body:has(#pad:not([hidden])) #sound { bottom: 162px; }
   body:has(#pad.side:not([hidden])) #sound { left: 144px; bottom: 16px; }
   #scores { display: grid; gap: 1px; padding: 8px 16px; text-align: right; line-height: 1.25; }
-  #scores { max-width: calc(100vw - 86px); }
+  #scores { max-width: calc(100vw - 86px); white-space: normal; }
   #scores b { color: #ffd25e; font-size: 17px; } #scores span { font-size: 14px; opacity: .88; }
   #scores[hidden] { display: none; }
   #board { width: min(360px, calc(100vw - 28px)); max-height: calc(100dvh - 40px); margin: 20px auto auto; padding: 18px; overflow: auto; border: 0; border-radius: 16px; background: #2b2016; color: inherit; font: inherit; }
@@ -97,6 +97,8 @@
   .gap { width: 1px; margin: 6px 2px; background: rgba(255, 240, 210, .22); }
   button[hidden] { display: none; }
   @media (max-width: 620px) { #bar { gap: 3px; padding: 5px; } button { padding: 6px 11px; font-size: 14px; min-height: 46px; } #say, #score { font-size: 14px; } }
+  @media (max-width: 400px) { #bar button { padding: 6px 6px; font-size: 13px; } }
+  @media (max-width: 345px) { #bar { gap: 0; padding: 4px; } #bar button { padding: 6px 4px; font-size: 12px; } }
 </style>
 </head>
 <body>
@@ -114,7 +116,7 @@
   <button id="fresh">New stream</button>
 </div>
 <button id="sound" aria-label="Sound" aria-pressed="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.500V5.500L7.500 9.500z" fill="currentColor"/><path class="on" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
-<button id="scores"><b id="best">Top 20</b><span id="chase">Reach the sea to get your name up</span></button>
+<button id="scores"><b id="best">Top 20</b><span id="chase">Complete all 5 levels to get on the board</span></button>
 <dialog id="board" aria-labelledby="boardName">
   <header><h2 id="boardName">Top 20</h2><button id="shut">Close</button></header>
   <p id="note" role="status"></p>
