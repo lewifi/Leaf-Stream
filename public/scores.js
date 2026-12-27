@@ -1,4 +1,5 @@
-// The top 20, and the three letters you go by. You pick them once, after your first finished run, and they stay.
+// The top 20, and the three letters you go by. You pick them when you first arrive, or later, and the
+// board makes them yours for good at your first finished run. Until then they are only a wish (me.wish).
 (function () {
   'use strict';
   const $ = s => document.querySelector(s);
@@ -22,7 +23,9 @@
   function tease({ top, you }) {
     const n = p => p.points.toLocaleString('en-GB'), first = top[0];
     $('#best').textContent = !first ? 'Top 20: nobody yet' : you && you.rank === 1 ? `Top score: you, ${n(you)}` : `Top score: ${first.name} ${n(first)}`;
+    $('#target').textContent = $('#best').textContent;
     $('#chase').textContent = !you ? 'Complete all 5 levels to get on the board' : you.rank === 1 ? 'See who is chasing you' : `You are number ${you.rank.toLocaleString('en-GB')} with ${n(you)}`;
+    $('#prize').textContent = you && you.rank === 1 ? 'Yours to defend.' : $('#chase').textContent;
   }
   function show(data) {
     tease(data);
@@ -47,12 +50,12 @@
     busy = true;
     const run = waiting;
     try {
-      const r = await fetch('/api/scores', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: me.key, name: me.name || name, points: run.points, time: run.time }) });
+      const r = await fetch('/api/scores', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: me.key, name: me.name || name || me.wish, points: run.points, time: run.time }) });
       const data = await r.json();
       if (!r.ok) {
         note.textContent = troubles[data.error] || 'That did not go through. Your run is kept.';
         if (data.error === 'bad') { write('unsent', waiting = null); form.hidden = true; }
-        if (/taken|rude|name/.test(data.error)) { me = { key: me.key, name: null }; write('player', me); form.hidden = false; } // the board does not know this phone yet
+        if (/taken|rude|name/.test(data.error)) { me = { key: me.key, name: null }; write('player', me); form.hidden = false; input.value = ''; } // the board does not know this phone yet
         return false;
       }
       me = { key: me.key, name: data.you.name }; write('player', me);
@@ -64,27 +67,60 @@
     } catch { note.textContent = 'No signal. Your run is kept, and goes up next time.'; return false; } finally { busy = false; }
   }
   async function open(text) {
-    note.textContent = text || (me.name ? `You are ${me.name}.` : waiting ? 'Your last run is waiting for a name.' : 'Complete all 5 levels to get on the board.');
-    form.hidden = !!me.name || !waiting;
+    note.textContent = text || (me.name ? `You are ${me.name}.` : me.wish ? `You are ${me.wish}. Complete all 5 levels to get on the board.` : waiting ? 'Your last run is waiting for a name.' : 'Complete all 5 levels to get on the board.');
+    form.hidden = !!me.name || !!(waiting && me.wish);
+    input.value = me.wish || '';
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;
-    if (waiting && me.name) { if (!await send()) load(); } else load();
+    if (waiting && (me.name || me.wish)) { if (!await send()) load(); } else load();
   }
   // Another tab may have signed up already.
   addEventListener('storage', e => { if (e.key === 'leafcreek.player') { const p = read('player'); if (p && p.key) me = p; } });
-  input.addEventListener('input', () => { input.value = input.value.toUpperCase().replace(/[^A-Z]/g, ''); });
+  for (const el of [input, $('#first')]) el.addEventListener('input', () => { el.value = el.value.toUpperCase().replace(/[^A-Z]/g, ''); });
+  // Asks whether three letters are free and remembers them. Says what is wrong, or nothing if all is well.
+  async function wish(name) {
+    if (name.length !== 3) return troubles.name;
+    try {
+      const r = await fetch('/api/name?name=' + name, { signal: AbortSignal.timeout(4000) }), { error } = await r.json();
+      if (error) return troubles[error] || troubles.name;
+    } catch { /* no signal: the board has the last word when a run goes up */ }
+    me = { key: me.key, name: null, wish: name }; write('player', me);
+    return '';
+  }
   form.addEventListener('submit', e => {
     e.preventDefault();
     if (input.value.length !== 3) { note.textContent = troubles.name; return; }
-    input.blur(); send(input.value);
+    input.blur();
+    if (waiting) send(input.value);
+    else wish(input.value).then(wrong => { note.textContent = wrong || `You are ${me.wish}. Complete all 5 levels to get on the board.`; });
   });
   $('#shut').onclick = () => dialog.close();
   dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
   $('#scores').onclick = () => open();
-  if (waiting && me.name) send().then(ok => ok || load()); else load();
+
+  // The welcome, once per phone. Anyone who already has a name sees it too, without the question.
+  const hello = $('#hello');
+  let asking = false;
+  $('#start').addEventListener('submit', async e => {
+    e.preventDefault();
+    if (asking) return;
+    const name = $('#first').value;
+    if (!me.name && name) {
+      asking = true; $('#play').textContent = 'One moment';
+      const wrong = await wish(name);
+      asking = false; $('#play').textContent = 'Play';
+      if (wrong) { $('#oops').textContent = wrong; return; }
+    }
+    hello.close();
+    if (waiting && me.wish) send(); // a run from before that never got a name
+  });
+  hello.addEventListener('close', () => write('hello', 1));
+  if (!read('hello')) { $('#naming').hidden = !!me.name; $('#first').value = me.wish || ''; hello.showModal(); }
+
+  if (waiting && (me.name || me.wish)) send().then(ok => ok || load()); else load();
 
   LC.scores = {
-    get open() { return dialog.open; },
+    get open() { return dialog.open || hello.open; },
     finish(run) {
       run = { points: run.points, time: Math.round(run.time * 100) / 100 };
       if (better(run, waiting)) write('unsent', waiting = run);

@@ -53,6 +53,12 @@ export default {
       const mine = /^[A-Z]{3}$/.test(name) ? await env.DB.prepare('SELECT name, points, time FROM players WHERE name = ?').bind(name).first() : null;
       return json(await board(env.DB, mine));
     }
+    if (pathname === '/api/name' && request.method === 'GET') { // are these letters free? Nothing is held until a run is finished
+      const name = (searchParams.get('name') || '').toUpperCase();
+      if (!/^[A-Z]{3}$/.test(name)) return json({ error: 'name' });
+      if (RUDE.has(name)) return json({ error: 'rude' });
+      return json(await env.DB.prepare('SELECT 1 FROM players WHERE name = ?').bind(name).first() ? { error: 'taken' } : {});
+    }
     if (pathname === '/api/scores' && request.method === 'POST') return post(request, env);
     return new Response('Not found', { status: 404 });
   },

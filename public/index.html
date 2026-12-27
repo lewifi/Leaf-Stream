@@ -75,16 +75,27 @@
   #scores { max-width: calc(100vw - 86px); white-space: normal; }
   #scores b { color: #ffd25e; font-size: 17px; } #scores span { font-size: 14px; opacity: .88; }
   #scores[hidden] { display: none; }
-  #board { width: min(360px, calc(100vw - 28px)); max-height: calc(100dvh - 40px); margin: 20px auto auto; padding: 18px; overflow: auto; border: 0; border-radius: 16px; background: #2b2016; color: inherit; font: inherit; }
-  #board::backdrop { background: rgba(12, 9, 6, .6); }
+  #board, #hello { width: min(360px, calc(100vw - 28px)); max-height: calc(100dvh - 40px); margin: 20px auto auto; padding: 18px; overflow: auto; border: 0; border-radius: 16px; background: #2b2016; color: inherit; font: inherit; }
+  #board::backdrop, #hello::backdrop { background: rgba(12, 9, 6, .6); }
   #board header { display: flex; align-items: center; justify-content: space-between; }
   #board h2 { margin: 0; font-size: 21px; }
+  #hello { margin: auto; padding: 20px; }
+  #hello h2 { margin: 0; font-size: 26px; outline: none; } #hello p { margin: 4px 0 12px; }
+  #hello ol { margin: 0 0 14px; padding-left: 1.4em; } #hello li { margin: 5px 0; }
+  #hello .prize { padding: 10px 12px; border-radius: 12px; background: rgba(255, 240, 210, .08); }
+  #hello .prize b { display: block; color: #ffd25e; font-size: 17px; }
+  #hello input { display: block; width: 100%; margin: 6px 0; }
+  #hello small { display: block; font-size: 13px; opacity: .8; }
+  #hello #oops { margin: 8px 0 0; color: #ffb59a; } #oops:empty { display: none; }
+  #hello #play { width: 100%; margin-top: 14px; font-size: 18px; background: #e9b04c; color: #2a1d10; }
+  #naming[hidden] { display: none; }
+  @media (max-height: 480px) and (min-width: 560px) { #hello { width: min(700px, calc(100vw - 28px)); } #start { display: flex; gap: 22px; align-items: center; } #start > div { flex: 1; } #hello #play { margin-top: 10px; } }
   #note { margin: 4px 0 12px; }
   #sign { margin: 0 0 14px; padding: 12px; border-radius: 12px; background: rgba(255, 240, 210, .08); }
   #sign[hidden] { display: none; }
   #sign div { display: flex; gap: 8px; margin: 8px 0; }
-  #letters { flex: 1; min-width: 0; padding: 6px 0 6px .35em; border: 2px solid rgba(255, 240, 210, .3); border-radius: 9px; background: #1c140d; color: #ffd77a; font: 700 28px/1.2 ui-monospace, Consolas, monospace; letter-spacing: .35em; text-align: center; text-transform: uppercase; -webkit-user-select: text; user-select: text; }
-  #letters:focus { outline: none; border-color: #e9b04c; }
+  #letters, #first { flex: 1; min-width: 0; padding: 6px 0 6px .35em; border: 2px solid rgba(255, 240, 210, .3); border-radius: 9px; background: #1c140d; color: #ffd77a; font: 700 28px/1.2 ui-monospace, Consolas, monospace; letter-spacing: .35em; text-align: center; text-transform: uppercase; -webkit-user-select: text; user-select: text; }
+  #letters:focus, #first:focus { outline: none; border-color: #e9b04c; }
   #sign button { background: #e9b04c; color: #2a1d10; }
   #sign small { font-size: 13px; opacity: .8; }
   #board ol { margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
@@ -123,9 +134,32 @@
   <form id="sign" hidden autocomplete="off">
     <label for="letters">Pick three letters to go by</label>
     <div><input id="letters" maxlength="3" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done"><button>Save</button></div>
-    <small>You keep these for good, so choose well.</small>
+    <small>Yours for good once you finish a run, so choose well.</small>
   </form>
   <ol id="rows"></ol><ol id="mine"></ol>
+</dialog>
+<dialog id="hello" aria-labelledby="helloName">
+  <form id="start" autocomplete="off">
+    <div>
+    <h2 id="helloName" tabindex="-1" autofocus>Leaf Stream</h2>
+    <p>The rain has made a stream. Get your leaf from the garden to the sea.</p>
+    <ol>
+      <li>Tap the pool to set your leaf down.</li>
+      <li>Drag through the mud to dig it a path.</li>
+      <li>Tap the water behind it to send a wave.</li>
+    </ol>
+    </div>
+    <div>
+    <p class="prize"><b id="target">Top 20</b><span id="prize">Complete all 5 levels to get on the board</span></p>
+    <div id="naming">
+      <label for="first">Your name, three letters</label>
+      <input id="first" maxlength="3" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go">
+      <small>For the top 20. You can leave it empty for now.</small>
+    </div>
+    <p id="oops" role="alert"></p>
+    <button id="play">Play</button>
+    </div>
+  </form>
 </dialog>
 <div id="pad" hidden><div id="track"><div id="knob"></div></div></div>
 <div id="veil"><span id="where"></span></div>
